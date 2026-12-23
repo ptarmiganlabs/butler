@@ -381,6 +381,8 @@ jobs:
         #
         #   gh api repos/ptarmiganlabs/butler/actions/oidc/customization/sub --jq .sub_claim_prefix
         environment: release-signing
+        # Nothing a cache holds may reach this job: a cache is written by jobs that run npm code.
+        cache-mode: none
         permissions:
             id-token: write # the OIDC token azure/login exchanges for the signing credential
             contents: read # nothing is checked out; downloading this run's artifact needs no more
