@@ -25,10 +25,10 @@ Butler is a Node.js application that adds "superpowers" to Qlik Sense Enterprise
 
 ### macOS Signing
 
-- **Releases** are built, signed with the Developer ID and notarized by `scripts/release-macos.sh`, in `ci.yaml`'s `release-macos-arm64` job on a GitHub-hosted `macos-15` runner, in the `release-signing` environment (master only). The Apple secrets go to that one step and nothing else.
+- **Releases** are built, signed, packaged and published in four jobs in `ci.yaml`, all on GitHub-hosted runners, as in Butler SOS: `build-macos-arm64` runs `scripts/release-macos.sh` with no credential, and it builds and smoke-tests `butler`, signed ad hoc only, and stages the config templates in `macos-arm64-extras/`. `sign-macos-arm64` checks that it got the binary whose hash that job reported, signs it with the Developer ID and has Apple notarize it, in the `release-signing` environment (master only), and runs no checkout, npm or repository script. `package-macos-arm64` zips the signed binary with the templates and runs it once, out of the zip. `publish-macos-arm64` attaches the zip once its `butler` matches the hash `sign-macos-arm64` reported.
 - **Insiders builds** (`scripts/insider-build-mac.sh`) are signed ad hoc only and not notarized: no secret, no keychain.
-- **Keychain:** `scripts/lib/macos-signing-keychain.sh`, the library persona, otlet and magpie-cli share, with butler's own names. A throwaway keychain in a folder of the run's own under `RUNNER_TEMP`, appended to the search list, never the default keychain, deleted at the end and at a signal. It never touches another project's keychain (`build.keychain` included) and needs no shared keychain password. Apple's CA certificates are committed in `release-config/apple-ca/`.
-- **Test:** `npm run test:release-kit` runs both scripts against stand-ins for Apple's tools (`scripts/test/apple-stand-ins/`); the `release-kit` workflow runs it on pull requests. It is not part of `npm test` (Jest).
+- **What signing needs** is written out in `sign-macos-arm64` itself, the entitlements included: a keychain made for the one step and deleted with it, and Apple's two CA certificates, downloaded and checked against pinned hashes. Each secret goes to the one step that uses it.
+- **Test:** `npm run test:release-kit` runs both scripts, and the signing jobs' own shell cut out of `ci.yaml`, against stand-ins for the build and Apple's tools; the `release-kit` workflow runs it on pull requests, and runs `scripts/release-macos.sh` for real. It is not part of `npm test` (Jest).
 - **Rehearse** before a release depends on it: `gh workflow run ci.yaml --ref master -f rehearse_signing=true` signs and notarizes master's HEAD, signs it for Windows too, and releases nothing.
 
 ### Windows Signing

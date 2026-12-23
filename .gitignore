@@ -109,5 +109,6 @@ profile*
 # What scripts/release-win.ps1 writes
 /butler.exe
 /butler.exe.sha256
+/macos-arm64-extras/
 /win64-extras/
 /butler-*-win.zip
