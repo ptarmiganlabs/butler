@@ -31,12 +31,10 @@ jobs:
             release_sha: ${{ steps.release.outputs['sha'] }}
         env:
             GITHUB_REF: ${{ github.ref }}
-            GITHUB_TOKEN: ${{ secrets.RELEASE_PLEASE_PAT }}
-            DIST_FILE_NAME: butler
-        permissions:
-            contents: write
-            issues: write
-            pull-requests: write
+        # None: release-please works with the token it is given below.
+        permissions: {}
+        # INVARIANT: no checkout and no npm in this job (scripts/test/release-kit.test.js holds it).
+        # What needs either belongs in a job of its own.
         steps:
             - name: Show github.ref
               run: echo "$GITHUB_REF"
@@ -936,7 +934,6 @@ jobs:
         if: needs.release-please.outputs.releases_created == 'true'
         env:
             DIST_FILE_NAME: butler
-            GITHUB_TOKEN: ${{ secrets.RELEASE_PLEASE_PAT }}
         steps:
             - name: Release tag and upload url from previous job
               run: |

@@ -477,6 +477,33 @@ describe('every workflow', () => {
         assert.deepEqual(without, []);
     });
 
+    it('gives the release token to release-please alone, in a job with no npm and no repository code', () => {
+        const token = /\bsecrets\s*(\.\s*|\[\s*')(\w+_)?PAT\b/i;
+        const holders = [];
+        for (const file of files) {
+            const { jobs = {}, ...rest } = workflow(file);
+            for (const [name, part] of [['every job', rest], ...Object.entries(jobs)]) {
+                if (token.test(JSON.stringify(part))) holders.push(`${file} ${name}`);
+            }
+        }
+        assert.deepEqual(holders, ['ci.yaml release-please']);
+
+        const { steps, ...job } = workflow('ci.yaml').jobs['release-please'];
+        assert.deepEqual(
+            steps.map((/** @type {any} */ s) => [s.uses?.split('@')[0] ?? s.run, token.test(JSON.stringify(s))]),
+            [
+                ['echo "$GITHUB_REF"', false],
+                ['googleapis/release-please-action', true],
+                ['echo "$RELEASE_PLEASE_OUTPUT"', false],
+            ],
+        );
+        assert.doesNotMatch(JSON.stringify(job), /secrets/);
+        assert.deepEqual(job.permissions, {});
+        // What the other jobs read the release from.
+        assert.equal(steps[1].id, 'release');
+        assert.ok(Object.values(job.outputs).every((output) => output.startsWith('${{ steps.release.outputs')));
+    });
+
     it('names no retired signing secret, deploy variable or self-hosted runner', () => {
         const found = files.filter((name) =>
             /WIN_CODESIGN_|CODESIGN_WIN_|BUTLER_INSIDER_|win-code-sign|self-hosted|host2-win/.test(
