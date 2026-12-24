@@ -1,8 +1,5 @@
 #!/bin/bash
-# xcrun notarytool submit|... and xcrun stapler ...: says yes. A submission
-# sleeps $FAKE_NOTARY_SLEEP seconds first when that is set.
+# xcrun: no script here has a reason to call it. A call is recorded and fails, and
+# reaches no service at Apple.
 printf 'xcrun %s\n' "$*" >> "$LOG"
-if [ "$1 $2" = "notarytool submit" ] && [ -n "${FAKE_NOTARY_SLEEP:-}" ]; then
-  sleep "$FAKE_NOTARY_SLEEP"
-fi
-exit 0
+exit 1

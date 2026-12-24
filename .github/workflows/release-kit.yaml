@@ -1,39 +1,35 @@
-# Runs the macOS signing scripts against stand-ins for Apple's tools
-# (scripts/test/release-kit.test.js), so that a fault in their refusals or their
-# teardown is found on a pull request rather than in a release. No secret, no
-# keychain, no signature: the stand-ins only log what they are asked. The same
-# test file holds the Windows release jobs in ci.yaml to their invariants.
+# Runs the macOS build scripts, and the shell of ci.yaml's macOS signing jobs,
+# against stand-ins for the build and Apple's tools (scripts/test/), so that a
+# fault in their refusals or their teardown is found on a pull request rather
+# than in a release. No secret, no keychain, no signature: the stand-ins only
+# log what they are asked. The same tests hold the release jobs in ci.yaml to
+# their invariants, Windows' included. Then it builds the macOS release binary
+# for real, as ci.yaml's build-macos-arm64 does, with the same script.
 #
-# macos-15 because that is where the release job runs the scripts, under the
-# same /bin/bash 3.2. GitHub-hosted, as everything in a public repository is:
-# a pull request from a fork runs here too.
+# macos-15 because that is where the release jobs run, under the same
+# /bin/bash 3.2. GitHub-hosted, as everything in a public repository is: a pull
+# request from a fork runs here too.
 #
 # release-win builds the unsigned Windows release binary on windows-latest, as
 # ci.yaml's build-win64 does, with the same script: it is built, smoke-tested
-# and checked to carry no signature. Nothing is signed here; only sign-win64
-# signs, on master.
+# and checked to carry no signature. Nothing is signed here; only
+# sign-macos-arm64 and sign-win64 sign, on master.
 name: release-kit
 on:
     pull_request:
         paths:
             - 'scripts/**'
-            - 'release-config/**'
             - 'build-script/**'
             - 'package.json'
-            - '.github/workflows/ci.yaml'
-            - '.github/workflows/insiders-build.yaml'
-            - '.github/workflows/release-kit.yaml'
+            - '.github/workflows/**'
     push:
         branches:
             - master
         paths:
             - 'scripts/**'
-            - 'release-config/**'
             - 'build-script/**'
             - 'package.json'
-            - '.github/workflows/ci.yaml'
-            - '.github/workflows/insiders-build.yaml'
-            - '.github/workflows/release-kit.yaml'
+            - '.github/workflows/**'
     workflow_dispatch:
 permissions: {}
 concurrency:
@@ -63,10 +59,13 @@ jobs:
             - name: Install dependencies
               run: npm ci --ignore-scripts
 
-            - name: Run the signing scripts against stand-ins
+            - name: Run the scripts and the signing steps against stand-ins
               run: |
                   /bin/bash --version | head -1
                   npm run test:release-kit
+
+            - name: Build the binary, not yet signed, as build-macos-arm64 does
+              run: bash ./scripts/release-macos.sh
 
     release-win:
         runs-on: windows-latest
