@@ -14,6 +14,9 @@
 # ci.yaml's build-win64 does, with the same script: it is built, smoke-tested
 # and checked to carry no signature. Nothing is signed here; only
 # sign-macos-arm64 and sign-win64 sign, on master.
+#
+# api-docs builds the API documentation as ci.yaml's build-api-docs does, with
+# the same script. Nothing is committed here.
 name: release-kit
 on:
     pull_request:
@@ -104,3 +107,30 @@ jobs:
                   $missing = @($want | Where-Object { $entries -notcontains $_ }) + @($dirs | Where-Object { $d = $_; -not ($entries | Where-Object { $_.StartsWith($d) }) })
                   if ($missing) { throw "The zip lacks: $($missing -join ', ')" }
                   Write-Host "$($entries.Count) entries, butler.exe and every template among them"
+
+    api-docs:
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        permissions:
+            contents: read
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+              with:
+                  persist-credentials: false
+
+            - name: Setup Node.js
+              uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+              with:
+                  node-version: 24
+                  # The newest 24.x, not whichever one this runner has cached.
+                  check-latest: true
+
+            # As build-api-docs installs them.
+            - name: Install dependencies
+              run: npm ci --omit=dev --ignore-scripts
+
+            - name: Build the API documentation, as build-api-docs does
+              run: |
+                  bash ./scripts/build-api-docs.sh
+                  git diff --stat

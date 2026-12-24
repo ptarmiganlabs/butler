@@ -58,10 +58,29 @@ jobs:
                   RELEASE_PLEASE_OUTPUT: ${{ toJSON(steps.release.outputs) }}
               run: echo "$RELEASE_PLEASE_OUTPUT"
 
+    # ------------------------------------------------------------------
+    # The API documentation in docs/api_doc, in two jobs, so that the one that runs repository code
+    # cannot write to the repository:
+    #
+    #   build-api-docs   repository code and npm, read-only -> the three files
+    #   commit-api-docs  neither                            -> a commit on master, when they changed
+    #
+    # They wait for release-please, so this run's commit cannot land ahead of a release this run cuts.
+    # Nothing waits for them, so a release does not fail over its documentation.
+    # ------------------------------------------------------------------
+    build-api-docs:
+        needs: release-please
+        # For master only. A rehearsal is about the signing, and commits no documentation.
+        if: github.ref == 'refs/heads/master' && !inputs.rehearse_signing
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        permissions:
+            contents: read # checkout only
+        steps:
             - name: Checkout repository
               uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
               with:
-                  persist-credentials: true
+                  persist-credentials: false
 
             - name: Setup Node.js
               uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
@@ -70,36 +89,74 @@ jobs:
                   # The newest 24.x, not whichever one this runner has cached.
                   check-latest: true
 
+            # Enough to run Butler from source. --ignore-scripts, as in build-win64.
             - name: Install dependencies
-              run: |
-                  node -v
-                  npm ci --include=dev --include=prod
+              run: npm ci --omit=dev --ignore-scripts
 
-            - name: Install tool for creating stand-alone API html docs file
-              run: |
-                  npm i -g @redocly/cli@latest
+            # release-kit.yaml runs the same script on pull requests that change a script or a workflow.
+            - name: Build the documentation
+              run: bash ./scripts/build-api-docs.sh
 
-            - name: Generate latest API doc files and convert to standalone html. Also commit back to GitHub repo
+            - name: Upload the three files
+              uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+              with:
+                  name: api-docs
+                  path: docs/api_doc/butler-api.*
+                  retention-days: 3
+                  if-no-files-found: error
+
+    commit-api-docs:
+        needs: build-api-docs
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: write # pushes the commit to master
+        # INVARIANT: no npm and no ./scripts in this job (scripts/test/api-docs.test.js holds it).
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+              with:
+                  persist-credentials: true
+
+            - name: Download the three files
+              uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+              with:
+                  name: api-docs
+                  path: ${{ runner.temp }}/api-docs
+
+            # Three files by name, whatever else was handed over. A push with the job's own token
+            # starts no workflow, so this commit does not set off another.
+            - name: Commit them to master, if they changed
+              shell: bash
               run: |
-                  pwd
-                  ls -la
-                  node src/butler.js -c ./src/config/config-gen-api-docs.yaml --no-qs-connection &
-                  sleep 20
-                  echo "...1"
-                  curl localhost:8081/documentation/json > ./docs/api_doc/butler-api.json
-                  echo "...4"
-                  curl localhost:8081/documentation/yaml > ./docs/api_doc/butler-api.yaml
-                  echo "...5"
-                  ls -la ./docs/api_doc
-                  npx @redocly/cli build-docs ./docs/api_doc/butler-api.yaml --output ./docs/api_doc/butler-api.html
-                  pkill -f 'node src/butler.js'
-                  git config --global user.name 'GitHub action'
-                  git config --global user.email 'mountaindude@users.noreply.github.com'
-                  git add ./docs/api_doc/butler-api.json
-                  git add ./docs/api_doc/butler-api.yaml
-                  git add ./docs/api_doc/butler-api.html
-                  git commit -m "Auto-adding API docs" --allow-empty
-                  git push
+                  for name in butler-api.json butler-api.yaml butler-api.html; do
+                    built="$RUNNER_TEMP/api-docs/$name"
+                    if [ -L "$built" ] || [ ! -s "$built" ]; then
+                      echo "::error::Refusing to commit: build-api-docs handed over no $name."
+                      exit 1
+                    fi
+                    cp "$built" "docs/api_doc/$name"
+                    git add "docs/api_doc/$name"
+                  done
+                  if git diff --cached --quiet; then
+                    echo "The documentation on master is up to date."
+                    exit 0
+                  fi
+
+                  git config user.name 'GitHub action'
+                  git config user.email 'mountaindude@users.noreply.github.com'
+                  git commit -m "Auto-adding API docs"
+                  if git push origin HEAD:refs/heads/master; then
+                    exit 0
+                  fi
+
+                  # Refused. If master has moved on, these files are no longer the ones for it, and the
+                  # newer push has a run of its own.
+                  master=$(git ls-remote origin refs/heads/master | cut -f 1)
+                  if [ -z "$master" ] || [ "$master" = "$GITHUB_SHA" ]; then
+                    exit 1
+                  fi
+                  echo "::notice::Not committed: master has moved on from $GITHUB_SHA to $master."
 
     sbom-build:
         permissions:
