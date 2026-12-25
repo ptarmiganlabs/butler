@@ -253,6 +253,10 @@ export function isEmailServiceMonitorNotificationConfig() {
 
 /**
  * Retrieves SMTP options from the configuration.
+ *
+ * Nodemailer silently ignores options it doesn't know, so names and places matter here:
+ * ignoreTLS and requireTLS belong at the top level, and the server name is called `servername`
+ * under `tls`.
  * @returns {object} SMTP options.
  */
 export function getSmtpOptions() {
@@ -260,13 +264,18 @@ export function getSmtpOptions() {
         host: globals.config.get('Butler.emailNotification.smtp.host'),
         port: globals.config.get('Butler.emailNotification.smtp.port'),
         secure: globals.config.get('Butler.emailNotification.smtp.secure'),
+        ignoreTLS: globals.config.get('Butler.emailNotification.smtp.tls.ignoreTLS'),
+        requireTLS: globals.config.get('Butler.emailNotification.smtp.tls.requireTLS'),
         tls: {
             rejectUnauthorized: globals.config.get('Butler.emailNotification.smtp.tls.rejectUnauthorized'),
-            serverName: globals.config.get('Butler.emailNotification.smtp.tls.serverName'),
-            ignoreTLS: globals.config.get('Butler.emailNotification.smtp.tls.ignoreTLS'),
-            requireTLS: globals.config.get('Butler.emailNotification.smtp.tls.requireTLS'),
         },
     };
+
+    // Without a server name in the config file, nodemailer uses the host name
+    const serverName = globals.config.get('Butler.emailNotification.smtp.tls.serverName');
+    if (serverName) {
+        smtpOptions.tls.servername = serverName;
+    }
 
     if (globals.config.get('Butler.emailNotification.smtp.auth.enable')) {
         smtpOptions.auth = {

@@ -107,7 +107,9 @@ describe('lib/qseow/smtp/config', () => {
             expect(options.port).toBe(587);
             expect(options.secure).toBe(false);
             expect(options.tls.rejectUnauthorized).toBe(true);
-            expect(options.tls.serverName).toBe('smtp.example.com');
+            expect(options.tls.servername).toBe('smtp.example.com');
+            expect(options.requireTLS).toBe(true);
+            expect(options.ignoreTLS).toBe(false);
         });
 
         test('includes auth when enabled', () => {
