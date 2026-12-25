@@ -492,14 +492,14 @@ async function build(opts = {}) {
                 root: htmlDir,
                 constraints: {}, // optional: default {}. Example: { host: 'example.com' }
                 redirect: true, // Redirect to trailing '/' when the pathname is a dir
-                setHeaders(res) {
-                    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-                    res.setHeader('X-Content-Type-Options', 'nosniff');
-                    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-                    res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
-                    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
-                    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
-                    res.setHeader('Cache-Control', 'no-store');
+                setHeaders(reply) {
+                    reply.header('X-Frame-Options', 'SAMEORIGIN');
+                    reply.header('X-Content-Type-Options', 'nosniff');
+                    reply.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+                    reply.header('Cross-Origin-Embedder-Policy', 'require-corp');
+                    reply.header('Cross-Origin-Opener-Policy', 'same-origin');
+                    reply.header('Cross-Origin-Resource-Policy', 'same-origin');
+                    reply.header('Cache-Control', 'no-store');
                 },
             });
         }
