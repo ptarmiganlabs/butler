@@ -669,12 +669,12 @@ Butler:
         smtp: # Email server settings. See https://nodemailer.com/smtp/ for details on the meaning of these fields.
             host: my.emailhost.net # FQDN or IP or email server, e.g. smtp.gmail.com
             port: 25 # Port on which SMTP server is listening
-            secure: true # true/false
+            secure: true # true = encrypted from the start, usually port 465. false = starts unencrypted, then switches to TLS if possible, usually port 25 or 587.
             tls:
-                serverName: # If specified the serverName field will be used for TLS verification instead of the host field.
-                ignoreTLS: false
-                requireTLS: true
-                rejectUnauthorized: false
+                serverName: # If specified, this name is used for TLS verification instead of the host field.
+                ignoreTLS: false # Used when secure is false. true = don't switch to TLS, even if the mail server offers it.
+                requireTLS: true # Used when secure is false. true = send emails only if the connection can switch to TLS. Wins over ignoreTLS.
+                rejectUnauthorized: false # true = don't send emails if the mail server's certificate can't be verified.
             auth:
                 enable: true
                 user: <Username, email address etc>
