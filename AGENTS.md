@@ -38,6 +38,13 @@ Butler is a Node.js application that adds "superpowers" to Qlik Sense Enterprise
 - **Test:** `release-kit.yaml` runs `scripts/release-win.ps1 -Zip` on `windows-latest` on pull requests, and `npm run test:release-kit` holds the three jobs' wiring.
 - Insiders builds are not deployed anywhere: a public repository's CI does not reach our machines (plabs-house-rules, `rules/ci/public-repositories.md`).
 
+### API Documentation
+
+- `docs/api_doc/` holds the API description Butler serves at `/documentation`, as JSON and YAML, and a page made from it. The binaries carry the YAML (`build-script/sea-config.json`).
+- **Build:** `bash ./scripts/build-api-docs.sh`, after `npm ci`. It starts Butler on port 8081, saves what it serves, and stops it.
+- **On every push to master**, two jobs in `ci.yaml` keep the files current: `build-api-docs` runs that script with read-only access, and `commit-api-docs`, which runs no npm or repository script, commits the files when they changed.
+- **Test:** `npm run test:release-kit` runs the committing step's own shell, cut out of `ci.yaml`, against a repository on disk. The `release-kit` workflow runs the script for real on pull requests that change a script or a workflow.
+
 ### Docker Build (WARNING: SLOW)
 
 - Build Docker image: `docker build -t butler-test .` — takes 10+ minutes due to npm install in container. NEVER CANCEL. Set timeout to 20+ minutes.

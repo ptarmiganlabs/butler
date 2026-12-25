@@ -1,12 +1,9 @@
-# Generate API docs
+# API documentation
+
+`butler-api.json`, `butler-api.yaml` and `butler-api.html` are built from Butler itself. CI builds them on every push to
+master, and commits them when they changed. To build them here, from the root of the repository:
 
 ```bash
-npm i -g @redocly/cli@latest
-node src/butler.js -c ./src/config/config-gen-api-docs.yaml --no-qs-connection &
-sleep 10
-curl localhost:8081/documentation/yaml > ./docs/api_doc/butler-api.yaml
-curl localhost:8081/documentation/json > ./docs/api_doc/butler-api.json
-npx @redocly/cli build-docs ./docs/api_doc/butler-api.yaml --output ./docs/api_doc/butler-api.html
-ls -la ./docs/api_doc
-pkill -f 'node src/butler.js'
+npm ci
+bash ./scripts/build-api-docs.sh
 ```

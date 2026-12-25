@@ -98,7 +98,6 @@ jobs:
               if: matrix.os == 'ubuntu-latest'
               env:
                   DIST_FILE_NAME: butler
-                  GITHUB_TOKEN: ${{ secrets.PAT }}
               run: bash ./scripts/insider-build-linux.sh
 
             - name: Upload insider build artifacts to GitHub
